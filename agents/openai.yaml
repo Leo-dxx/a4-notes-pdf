@@ -1,0 +1,6 @@
+interface:
+  display_name: "横版 A4 PDF 笔记"
+  short_description: "将用户资料整理成横版 A4 PDF，先确认排版稿再导出"
+  default_prompt: "用 $a4-notes-pdf 把这些资料整理成精美的横版 A4 PDF 笔记，先给我看排版稿。"
+policy:
+  allow_implicit_invocation: false

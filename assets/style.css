@@ -1,0 +1,526 @@
+/* ============================================================
+   a4-notes-pdf · 横版讲义版式
+   A4 横向 297×210mm · 双栏正文 + 通栏图表
+   几何真源：本文件 :root 变量（脚本从 CSS 读取，不重复定义）
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   配色语义（改色前先读这段）
+   红色只用于两类东西：编号系统（kicker / 标题号 / 图表号 / 步骤号 /
+   参考文献号）和结论（lead 竖线 / callout--key / 扉页标记）。
+   结构装饰（h3 竖线、h4 标记、列表破折号、流程小标签）一律用中性墨色。
+   强调手段只用三套：<strong> 靠字重，<em> 靠着重号，<mark> 靠底纹。
+   任何颜色都不允许身兼两种语义——SVG 里的数据色不得复用 callout 语义色。
+   ------------------------------------------------------------ */
+
+:root{
+  /* 纸张与墨色 */
+  --paper:#FCFBF6;
+  --paper-print:#FFFFFF;      /* 打印时改纯白，避免整版米黄底色 */
+  --desk:#E4E0D6;
+  --ink:#22201B;
+  --ink-2:#494438;
+  --ink-3:#6B6355;            /* 由 #7B7364 压深：纸底对比度 4.5 → 5.7:1 */
+  --rule:#D8D1C1;
+  --rule-soft:#E9E3D6;
+
+  /* 强调色：四种语义各占一色，互不重叠 */
+  --red:#A03D28;              /* 编号 / 结论 */
+  --red-soft:#F7ECE7;
+  --blue:#2E5268;             /* 我的理解 */
+  --blue-soft:#EBF0F3;
+  --amber:#7A5516;            /* 易错 / 要点（由 #8F651C 压深，5.9:1） */
+  --amber-soft:#F8F0DE;
+  --green:#3B604D;            /* 延伸 */
+  --green-soft:#EDF2EE;
+
+  /* 几何：横版 A4 */
+  --pw:297mm;
+  --ph:210mm;
+  --pad-x:14mm;
+  --pad-t:11mm;
+  --pad-b:9mm;
+  --col-gap:8mm;
+  --cols:2;
+
+  /* 字号下限：A4 上 1px = 0.75pt
+     正文类 ≥ 12px（9pt）  ·  标签类 ≥ 10.5px（7.9pt，仅全大写拉丁或极短中文）
+     低于 10px 一律禁止，check.py 会审计。 */
+  --fs-label:10.5px;
+  --fs-note:12px;
+
+  /* 字体分工：
+     --serif  中文正文 → 思源宋体（拉丁字形由 Source Serif 4 提供，
+              两者同属 Adobe Source 家族，中西混排基线协调）
+     --sans   标题/标签/表格 → Inter（拉丁）+ 思源黑体（中文）
+     --mono   代码 → JetBrains Mono
+     --math   数学公式 → KaTeX 自带 Computer Modern */
+  --serif:"Source Serif 4","Noto Serif SC","Songti SC","STSong",serif;
+  --sans:"Inter","Noto Sans SC","PingFang SC","Hiragino Sans GB",sans-serif;
+  --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;
+  --math:"KaTeX_Main","Source Serif 4","Times New Roman",serif;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--desk);
+  font-family:var(--sans);color:var(--ink);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+
+/* ---------------- 外壳 ---------------- */
+main{
+  display:flex;flex-direction:column;align-items:center;gap:0;
+  margin:0;padding:0;
+}
+
+/* ---------------- 页 ---------------- */
+.page{
+  width:var(--pw);height:var(--ph);
+  background:var(--paper);
+  padding:var(--pad-t) var(--pad-x) var(--pad-b);
+  box-shadow:0 1px 2px rgba(60,50,30,.10),0 16px 36px -16px rgba(60,50,30,.26);
+  position:relative;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+
+/* 页码：绝对定位于下边距，不占正文高度 */
+.folio{
+  position:absolute;right:var(--pad-x);bottom:4mm;
+  display:flex;align-items:baseline;gap:3.4mm;
+  font-size:var(--fs-label);letter-spacing:.06em;color:var(--ink-3);
+}
+.folio .folio-label{display:none}
+.folio .folio-part{
+  font-family:var(--sans);font-size:var(--fs-label);color:var(--ink-3);
+  letter-spacing:.04em;
+}
+.folio .folio-no{
+  font-family:var(--serif);font-size:12.5px;color:var(--ink-2);letter-spacing:0;
+  font-variant-numeric:tabular-nums;
+}
+
+/* ---------------- 正文栏 ---------------- */
+/* 正文栏占据标题区与要点条之间的空间；要点条靠 margin-top:auto 推到底部。
+   overflow:hidden 是必需的：超量内容若不裁剪，会溢出正文栏并压在要点条上，
+   页面看起来像「排满了」但要点条被盖住。check.py 会同时报出超高。 */
+.page-body{
+  flex:1 1 auto;min-height:0;
+  column-count:var(--cols);column-gap:var(--col-gap);
+  column-fill:balance;
+  overflow:hidden;
+}
+.page-body > *{margin-top:0}
+.page--1col .page-body{column-count:1}
+
+/* 通栏：跨越所有栏 */
+.span-all{column-span:all}
+
+/* ---------------- 标题区 ---------------- */
+.page-head{
+  column-span:all;
+  display:flex;align-items:flex-end;gap:8mm;
+  padding-bottom:2.4mm;margin-bottom:3.6mm;
+  border-bottom:.5px solid var(--rule);
+}
+.head-left{flex:1 1 auto;min-width:0}
+.head-note{
+  flex:0 0 auto;max-width:44%;
+  font-size:13px;line-height:1.6;color:var(--ink-3);
+  text-align:right;padding-bottom:1mm;font-family:var(--serif);
+}
+/* 眉标 = 面包屑里的所属部分。编号不写在这里（标题里已经有了），
+   路径由「部分名 + 标题编号」拼出：第三部分 · 训练 / 3.2 学习率调度。
+   内容由 app.js 从 data-part 自动填，页面里留空即可。 */
+.kicker{
+  font-size:var(--fs-label);letter-spacing:.06em;
+  margin-bottom:2mm;font-family:var(--sans);color:var(--ink-3);
+}
+.kicker b{color:var(--red);font-weight:600;letter-spacing:.12em}
+.sec-title{
+  font-family:var(--serif);font-size:22px;line-height:1.35;font-weight:600;
+  margin:0;letter-spacing:.01em;
+}
+.sec-title .n{color:var(--red);margin-right:.4em;font-size:.8em;letter-spacing:.03em}
+/* 标题里的 em 是红色高亮，不是着重号 */
+.sec-title em{
+  font-style:normal;color:var(--red);
+  -webkit-text-emphasis:none;text-emphasis:none;
+}
+
+/* ---------------- 排版 ---------------- */
+p{
+  margin:0 0 2.4mm;line-height:1.72;font-size:15.5px;
+  font-family:var(--serif);
+  text-align:justify;text-justify:inter-ideograph;
+  /* 中文排版：行首行尾标点挤压 + 中西文之间自动留白（Chrome 123+/140+） */
+  text-spacing-trim:normal;
+  text-autospace:normal;
+}
+.lead{
+  font-size:16px;line-height:1.68;color:var(--ink);
+  margin-bottom:3mm;padding-left:2.6mm;border-left:2px solid var(--red);
+}
+strong{font-weight:700;color:var(--ink)}
+/* 中文强调用着重号，不用下划线——下划线留给链接 */
+em{
+  font-style:normal;
+  -webkit-text-emphasis:filled dot var(--ink);
+  text-emphasis:filled dot var(--ink);
+  -webkit-text-emphasis-position:under right;
+  text-emphasis-position:under right;
+}
+mark{background:linear-gradient(transparent 60%,#F2E2C6 60%);color:inherit;padding:0 1px}
+a{color:var(--blue);text-decoration:none;border-bottom:.5px solid rgba(46,82,104,.3)}
+sup,sub{line-height:0}
+
+h3{
+  font-family:var(--sans);font-size:15.5px;font-weight:600;line-height:1.5;
+  margin:3.8mm 0 1.8mm;padding-left:2mm;border-left:2px solid var(--rule);
+  letter-spacing:.005em;break-after:avoid;
+}
+h3 .idx{color:var(--red);font-variant-numeric:tabular-nums;margin-right:5px;font-size:12px}
+h4{
+  font-size:14px;font-weight:600;margin:3mm 0 1.4mm;color:var(--ink);
+  letter-spacing:.005em;break-after:avoid;
+}
+h4::before{content:"▍";color:var(--ink-3);font-size:10px;margin-right:4px;vertical-align:1px}
+
+.big{
+  font-family:var(--serif);font-size:19px;line-height:1.62;color:var(--ink);
+  margin:3mm 0;padding:0 0 0 3mm;border-left:1.5px solid var(--red);
+}
+.small{font-size:12.4px;color:var(--ink-3);line-height:1.7}
+.center{text-align:center}
+/* 数字一律等宽 + 无衬线，扫读时不跳行 */
+.num,.tbl td.num,.tbl th.num{
+  font-variant-numeric:tabular-nums;
+  font-family:var(--sans);
+}
+
+/* ---------------- 提示块 ---------------- */
+/* 页面里唯一保留色块的组件。四种语义各占一色，靠色相区分而非深浅。 */
+.callout{
+  margin:2.8mm 0;padding:2.4mm 3mm;border-radius:2px;
+  background:#F4F1E6;border-left:2px solid var(--ink-3);
+  font-size:13px;line-height:1.72;color:var(--ink-2);
+  break-inside:avoid;
+}
+.callout p{margin:0 0 .45em;font-size:13px;line-height:1.72;font-family:var(--serif)}
+.callout p:last-child{margin-bottom:0}
+.callout .callout-h{
+  font-size:var(--fs-label);letter-spacing:.04em;font-weight:600;margin-bottom:1mm;
+  color:var(--ink-3);font-family:var(--sans);
+}
+.callout--key{background:var(--red-soft);border-left-color:var(--red)}
+.callout--key .callout-h{color:var(--red)}
+.callout--warn{background:var(--amber-soft);border-left-color:var(--amber)}
+.callout--warn .callout-h{color:var(--amber)}
+.callout--insight{background:var(--blue-soft);border-left-color:var(--blue)}
+.callout--insight .callout-h{color:var(--blue)}
+.callout--ref{background:var(--green-soft);border-left-color:var(--green)}
+.callout--ref .callout-h{color:var(--green)}
+.callout--plain{background:transparent;border:.5px solid var(--rule);border-left:2px solid var(--ink-3)}
+
+blockquote{
+  margin:2.6mm 0;padding:.8mm 0 .8mm 3mm;border-left:1.5px solid var(--rule);
+  font-family:var(--serif);font-size:14.5px;line-height:1.68;color:var(--ink-2);
+}
+blockquote p{font-size:14.5px;line-height:1.68;font-family:var(--serif)}
+
+/* ---------------- 要点条（锚定页底，形成跨页一致的视觉节奏） ---------------- */
+/* 不用色块：一条通栏墨线 + 左侧琥珀竖条，靠留白和线来区分。
+   页面里的色块只留给 callout，要点条保持安静。
+
+   墨线用 ::after 画在条内 top:2mm，而不是 border-top：
+   页面超量时正文栏的裁切边会紧贴要点条上沿（margin-top:auto 归零），
+   border-top 正好落在裁切边上，会从被裁掉一半的文字中间穿过去。
+   下移 2mm 后，裁切边和线之间永远有一段空白纸面。 */
+.takeaway{
+  flex:none;position:relative;z-index:2;
+  display:flex;align-items:baseline;gap:3.4mm;
+  margin:0;padding:4.4mm 0 .4mm 3.6mm;
+  background:var(--paper);color:var(--ink-2);
+  break-inside:avoid;
+}
+.takeaway::after{
+  content:"";position:absolute;left:0;right:0;top:2mm;height:1px;
+  background:var(--ink-2);
+}
+.takeaway::before{
+  content:"";position:absolute;left:0;top:4.4mm;bottom:0;
+  width:2.5px;background:var(--amber);
+}
+/* 直接挂在 .page 下时推到底部（形成跨页一致的收束位置）；
+   放在 .page-body 栏内时则正常跟随内容 */
+.page > .takeaway{margin-top:auto}
+.takeaway-label{
+  flex:none;font-family:var(--sans);font-size:var(--fs-label);font-weight:600;
+  letter-spacing:.06em;color:var(--amber);
+}
+.takeaway p{margin:0;font-size:13.8px;line-height:1.6;color:var(--ink);font-family:var(--serif)}
+.takeaway p + p{margin-top:.4em}
+.takeaway--plain{color:var(--ink-2)}
+.takeaway--plain::after{background:var(--rule)}
+.takeaway--plain::before{background:var(--ink-3)}
+.takeaway--plain .takeaway-label{color:var(--ink-3)}
+.takeaway--plain p{color:var(--ink-2)}
+
+/* ---------------- 公式 ---------------- */
+/* 透明底 + 上下细线，像书里的公式栏。不用色块，避免和 callout 抢视觉。 */
+.formula{
+  margin:3mm 0;padding:2.8mm 3mm;
+  background:transparent;
+  border-top:.5px solid var(--rule);border-bottom:.5px solid var(--rule);
+  text-align:center;overflow-x:auto;break-inside:avoid;
+}
+.formula .katex-display{margin:.1em 0}
+.katex{font-size:1.02em}
+.katex-display>.katex{font-size:1em}
+.formula-note{
+  font-size:var(--fs-note);color:var(--ink-3);text-align:center;
+  margin-top:1.4mm;letter-spacing:.01em;font-family:var(--serif);
+}
+
+/* ---------------- 表格 ---------------- */
+.tbl-wrap{margin:2.8mm 0;break-inside:avoid}
+.tbl-cap{font-size:var(--fs-note);color:var(--ink-3);margin-bottom:1.6mm}
+.tbl-cap b{color:var(--red);font-weight:600;margin-right:5px;letter-spacing:.03em}
+table.tbl{
+  width:100%;border-collapse:collapse;font-size:12.2px;line-height:1.6;
+  border-top:1px solid var(--ink-2);border-bottom:1px solid var(--ink-2);
+}
+table.tbl th{
+  text-align:left;font-weight:600;color:var(--ink);
+  padding:1.6mm 2.8mm;border-bottom:.5px solid var(--ink-3);white-space:nowrap;
+  font-size:var(--fs-note);letter-spacing:.01em;font-family:var(--sans);
+}
+/* 表头必须跟随数据列的对齐方式，否则表头悬在数字左上方 */
+table.tbl th.num{text-align:right}
+table.tbl th.c{text-align:center}
+table.tbl td{
+  overflow-wrap:anywhere;
+  padding:1.5mm 2.8mm;border-bottom:.5px solid var(--rule-soft);
+  vertical-align:top;color:var(--ink-2);font-family:var(--serif);
+}
+table.tbl tr:last-child td{border-bottom:none}
+/* 首列靠墨色区分，不靠字重：字体子集只有 400/700，500 会静默回落成 400 */
+table.tbl td:first-child{color:var(--ink)}
+table.tbl .num{text-align:right}
+table.tbl .c{text-align:center}
+.tbl--compact td,.tbl--compact th{padding:1mm 2.2mm;font-size:var(--fs-note)}
+.tbl--grid td{border-right:.5px solid var(--rule-soft)}
+.tbl--grid td:last-child{border-right:none}
+table.gloss{font-size:11.5px}
+table.gloss th{padding:.9mm 1.8mm;font-size:var(--fs-label)}
+table.gloss td{padding:.8mm 1.8mm;line-height:1.45}
+table.gloss td:first-child{width:24%;white-space:nowrap}
+table.gloss td:nth-child(2){width:28%;color:var(--ink-3);font-size:var(--fs-label)}
+
+/* ---------------- 图 ---------------- */
+figure.fig{margin:2.8mm 0;break-inside:avoid;text-align:center}
+figure.fig svg,figure.fig img{max-width:100%;height:auto;display:block;margin:0 auto}
+figure.fig figcaption{
+  font-size:var(--fs-note);color:var(--ink-3);margin-top:2mm;line-height:1.6;
+  text-align:center;
+}
+figure.fig figcaption b{color:var(--red);font-weight:600;margin-right:4px}
+
+/* ---------------- 网格 / 对比 ---------------- */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:3.4mm;margin:2.8mm 0;break-inside:avoid}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin:2.8mm 0;break-inside:avoid}
+.grid-2 > *,.grid-3 > *{min-width:0}
+.cell{border:.5px solid var(--rule);padding:2.2mm 2.6mm;border-radius:2px;background:#FBF9F2}
+.cell h5{margin:0 0 1.1mm;font-size:12px;letter-spacing:.04em;color:var(--ink);font-weight:600}
+.cell p{font-size:12px;line-height:1.65;margin:0;font-family:var(--serif)}
+.cell--plain{background:transparent;border:none;padding:0}
+
+.compare{
+  display:grid;grid-template-columns:1fr 1fr;gap:0;margin:2.4mm 0;
+  border:.5px solid var(--rule);break-inside:avoid;
+}
+.compare > div{padding:2.2mm 2.6mm}
+.compare > div:first-child{border-right:.5px solid var(--rule);background:#FAF7EE}
+.compare h5{margin:0 0 1.4mm;font-size:var(--fs-note);letter-spacing:.04em;color:var(--ink-3);font-weight:600}
+.compare p,.compare li{font-size:12.2px;line-height:1.7;font-family:var(--serif)}
+.compare ul{margin:0;padding-left:3.6mm}
+
+/* ---------------- 流程 / 步骤 ---------------- */
+.flow{display:flex;align-items:stretch;gap:0;margin:2.8mm 0;break-inside:avoid}
+.flow-i{
+  flex:1;border:.5px solid var(--rule);background:#FAF7EE;padding:2mm 1.6mm;
+  text-align:center;font-size:var(--fs-note);line-height:1.5;color:var(--ink-2);
+  display:flex;flex-direction:column;justify-content:center;border-radius:2px;
+}
+.flow-i b{display:block;color:var(--ink);font-size:var(--fs-note);margin-bottom:.5mm;font-weight:600;font-family:var(--sans)}
+.flow-i .k{font-size:var(--fs-label);letter-spacing:.06em;color:var(--ink-3);margin-bottom:.8mm}
+.flow > .flow-i + .flow-i{margin-left:4.4mm;position:relative}
+.flow > .flow-i + .flow-i::before{
+  content:"";position:absolute;left:-4.4mm;top:50%;width:4.4mm;height:.5px;background:var(--ink-3);
+}
+.flow > .flow-i + .flow-i::after{
+  content:"";position:absolute;left:-1.6mm;top:50%;width:0;height:0;
+  border-left:3px solid var(--ink-3);border-top:2.2px solid transparent;border-bottom:2.2px solid transparent;
+  transform:translateY(-1.8px);
+}
+
+.steps{counter-reset:s;margin:2.4mm 0;padding:0;list-style:none}
+.steps > li{
+  counter-increment:s;position:relative;padding-left:9mm;margin-bottom:2.4mm;
+  font-size:13px;line-height:1.7;color:var(--ink-2);font-family:var(--serif);
+}
+.steps > li::before{
+  content:counter(s,decimal-leading-zero);position:absolute;left:0;top:0;
+  font-family:var(--serif);font-size:13px;color:var(--red);letter-spacing:.01em;
+  width:6mm;line-height:1.4;
+}
+.steps > li b{color:var(--ink)}
+
+/* ---------------- 列表 ---------------- */
+ul.dash{margin:2mm 0 2.6mm;padding-left:0;list-style:none}
+ul.dash > li{
+  position:relative;padding-left:4.6mm;margin-bottom:1.4mm;
+  font-size:13.2px;line-height:1.7;color:var(--ink-2);font-family:var(--serif);
+}
+ul.dash > li::before{content:"—";position:absolute;left:0;color:var(--ink-3);font-size:10px;top:1px}
+ul.dash > li b,ul.dash > li strong{color:var(--ink)}
+ul.tight > li{margin-bottom:.4mm}
+ol.nm{margin:2mm 0 2.6mm;padding-left:5mm}
+ol.nm > li{font-size:13.2px;line-height:1.7;margin-bottom:1.4mm;color:var(--ink-2);font-family:var(--serif)}
+ol.nm > li::marker{color:var(--red);font-variant-numeric:tabular-nums;font-size:11.5px}
+li > ul{margin:.6mm 0 .6mm;padding-left:4mm}
+
+/* ---------------- 规格 / KV ---------------- */
+.spec{margin:2.6mm 0;border-top:.5px solid var(--rule);font-size:12.4px}
+.spec .row{display:flex;gap:4mm;padding:1.5mm 0;border-bottom:.5px solid var(--rule-soft);line-height:1.65}
+.spec .k{width:30mm;flex:none;color:var(--ink-3);font-size:var(--fs-note)}
+.spec .v{flex:1;color:var(--ink-2);font-family:var(--serif)}
+.spec .v b{color:var(--ink)}
+
+/* ---------------- 标签 ---------------- */
+.chips{display:flex;flex-wrap:wrap;gap:1.6mm;margin:2mm 0}
+.chip{
+  font-size:var(--fs-label);letter-spacing:.03em;padding:.9mm 2.2mm;border-radius:999px;
+  background:#F0EBDD;color:var(--ink-2);border:.5px solid #E2DAC9;
+}
+.chip--red{background:var(--red-soft);color:var(--red);border-color:#EBD3CA}
+.chip--blue{background:var(--blue-soft);color:var(--blue);border-color:#D5E0E6}
+
+/* ---------------- 代码 ---------------- */
+pre.code{
+  position:relative;margin:2.8mm 0;padding:3mm 3.2mm 2.6mm;background:#F4F1E7;
+  border:.5px solid var(--rule-soft);border-left:1.5px solid var(--ink-3);
+  border-radius:2px;overflow-x:auto;break-inside:avoid;
+}
+pre.code::before{
+  content:attr(data-lang);position:absolute;right:2.2mm;top:1.1mm;
+  font-size:var(--fs-label);letter-spacing:.1em;color:var(--ink-3);text-transform:uppercase;
+}
+pre.code code{
+  font-family:var(--mono);font-size:11.5px;line-height:1.7;color:#33302A;
+  white-space:pre;display:block;
+}
+pre.code .cm{color:#8C8574}
+pre.code .kw{color:#8B3B6E}
+pre.code .st{color:#4E6B3C}
+pre.code .fn{color:#2E5268}
+
+/* ---------------- 时间线 ---------------- */
+.tl{margin:2.8mm 0;border-left:1px solid var(--rule);padding-left:0}
+.tl-item{position:relative;padding:0 0 2.4mm 5.6mm;font-size:12.4px;line-height:1.68;color:var(--ink-2);font-family:var(--serif)}
+.tl-item::before{
+  content:"";position:absolute;left:-2.4px;top:1.9mm;width:4px;height:4px;
+  background:var(--paper);border:1px solid var(--red);border-radius:50%;
+}
+.tl-item .yr{
+  font-family:var(--serif);font-size:var(--fs-note);color:var(--red);letter-spacing:.04em;
+  display:inline-block;width:14mm;
+}
+.tl-item b{color:var(--ink)}
+.tl--dense .tl-item{padding-bottom:1.1mm;font-size:var(--fs-note);line-height:1.58}
+
+/* ---------------- 参考论文 ---------------- */
+.refs{margin:2mm 0;padding:0;list-style:none;counter-reset:r}
+.refs > li{
+  counter-increment:r;position:relative;padding:1.8mm 0 1.8mm 6.4mm;
+  border-bottom:.5px solid var(--rule-soft);font-size:var(--fs-note);line-height:1.6;color:var(--ink-2);font-family:var(--serif);
+}
+.refs > li::before{
+  content:"[" counter(r) "]";position:absolute;left:0;top:1.6mm;
+  font-family:var(--mono);font-size:var(--fs-label);color:var(--red);
+}
+.refs .t{color:var(--ink);font-weight:700}
+.refs .m{color:var(--ink-3);font-size:11px}
+.refs .why{display:block;color:var(--ink-3);font-size:11.5px;margin-top:.4mm}
+
+/* ---------------- 章地图 ---------------- */
+.map{display:grid;grid-template-columns:1fr 1fr;gap:0 6mm;margin:2.8mm 0;font-size:12px}
+.map > div{padding:1.4mm 0;border-bottom:.5px dotted var(--rule);display:flex;gap:2.4mm}
+.map .n{color:var(--red);font-family:var(--mono);font-size:var(--fs-label);flex:none;padding-top:.3mm}
+.map .d{color:var(--ink-2);line-height:1.6;font-family:var(--serif)}
+
+/* ---------------- 封面（横版） ---------------- */
+.page--cover{padding:0;justify-content:space-between;overflow:hidden}
+.cover-top{
+  padding:26mm 20mm 0;font-size:var(--fs-label);letter-spacing:.24em;color:var(--ink-3);
+  display:flex;justify-content:space-between;
+}
+.cover-mid{padding:0 20mm}
+.cover-mid h1{
+  font-family:var(--serif);font-size:46px;line-height:1.24;font-weight:600;
+  letter-spacing:.02em;margin:0 0 7mm;max-width:210mm;
+}
+.cover-mid h1 em{
+  font-style:normal;color:var(--red);
+  -webkit-text-emphasis:none;text-emphasis:none;
+}
+.cover-mid .sub{
+  font-size:14px;color:var(--ink-2);line-height:1.85;
+  letter-spacing:.01em;max-width:180mm;font-family:var(--serif);
+}
+.cover-rule{width:40mm;height:2px;background:var(--red);margin:10mm 0}
+.cover-bot{
+  padding:0 20mm 14mm;font-size:var(--fs-label);color:var(--ink-3);letter-spacing:.08em;
+  display:flex;justify-content:space-between;align-items:flex-end;
+}
+.cover-mark{font-family:var(--serif);font-size:32px;color:rgba(160,61,40,.14);letter-spacing:.1em;line-height:1}
+
+/* ---------------- 部分扉页（横版） ---------------- */
+.page--part{justify-content:center;background:var(--paper)}
+.part-wrap{padding:0 8mm}
+.part-no{
+  font-family:var(--serif);font-size:96px;line-height:.86;
+  color:rgba(160,61,40,.15);letter-spacing:.02em;margin-bottom:-5mm;
+}
+.part-kicker{font-size:var(--fs-label);letter-spacing:.24em;color:var(--red);margin-bottom:5mm}
+.part-title{font-family:var(--serif);font-size:36px;line-height:1.32;margin:0 0 5mm;font-weight:600}
+.part-sub{font-size:13px;color:var(--ink-3);letter-spacing:.05em;margin-bottom:8mm}
+.part-abstract{font-size:13.5px;line-height:1.85;color:var(--ink-2);max-width:190mm;font-family:var(--serif)}
+.part-list{
+  margin-top:9mm;border-top:.5px solid var(--rule);padding-top:5mm;
+  display:grid;grid-template-columns:1fr 1fr;gap:2.4mm 7mm;
+  font-size:12px;color:var(--ink-2);
+}
+.part-list span{color:var(--ink-3);font-variant-numeric:tabular-nums;margin-right:5px}
+
+/* ---------------- 打印 ---------------- */
+@page{size:A4 landscape;margin:0}
+@media print{
+  /* 打印改纯白纸面：米黄底色在彩打时是整版耗墨，黑白打印会变成灰底 */
+  :root{--paper:var(--paper-print)}
+  body{background:#fff}
+  .noprint{display:none!important}
+  main{margin:0;padding:0;gap:0;display:block}
+  .page{
+    box-shadow:none;margin:0;width:var(--pw);height:var(--ph);
+    break-after:page;page-break-after:always;overflow:hidden;
+  }
+  .page:last-child{break-after:auto;page-break-after:auto}
+  .tbl-wrap,figure.fig,.callout,.formula,pre.code,.takeaway{break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* 单页截屏保留整本稿的编号、字体和样式。 */
+body.proof main{margin:0;padding:16px;display:block}
+body.proof .page:not(.proof-page){display:none}

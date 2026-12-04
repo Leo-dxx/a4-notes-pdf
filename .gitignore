@@ -1,0 +1,14 @@
+# 字体与 KaTeX 由 scripts/fetch_assets.sh 下载，不入库（约 50MB 二进制）
+assets/fonts/
+assets/katex/
+
+# 构建产物
+index.html
+.proof/
+.diag.json
+.preview-*.html
+
+# Python
+__pycache__/
+*.pyc
+.DS_Store
